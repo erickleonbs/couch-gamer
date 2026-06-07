@@ -18,3 +18,13 @@ temp/
 ios/Pods/
 ios/.symlinks/
 android/.gradle/
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+temp_*
+*.mp4
+*.avi
+*.mov
+*.wav
