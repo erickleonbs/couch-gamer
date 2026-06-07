@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cámara Logitech Brio - Servidor Local</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000; /* Fondo negro ideal para recortes en OBS u otro software */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        #video-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 
+         * El video se ajustará sin deformarse.
+         * Si lo usas como fuente en OBS, puedes recortarlo allí.
+         */
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* O 'cover' si quieres que llene toda la pantalla sin bordes negros */
+            transform: scaleX(-1); /* Efecto espejo por defecto (eliminar esto si quieres la imagen real) */
+        }
+
+        #ui-controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 10;
+            border: 1px solid #333;
+            transition: opacity 0.3s;
+        }
+
+        /* Ocultar los controles si el ratón no se mueve o al pasar el ratón fuera (Ideal para OBS) */
+        body.idle #ui-controls {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        select, button {
+            background: #222;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 8px 12px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover, select:hover {
+            background: #444;
+        }
+
+        h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            color: #00ffcc;
+        }
+        
+    </style>
+</head>
+<body>
+
+    <div id="video-container">
+        <video id="webcam" autoplay playsinline muted></video>
+    </div>
+
+    <div id="ui-controls">
+        <h3>📹 Selector de Cámara (Brio)</h3>
+        <div>
+            <select id="camera-select">
+                <option value="">Buscando cámaras...</option>
+            </select>
+            <button id="start-btn">Iniciar Cámara</button>
+        </div>
+        <div style="margin-top: 10px; font-size: 12px; color: #aaa;">
+            * Los controles se ocultan si no mueves el ratón.
+        </div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('webcam');
+        const cameraSelect = document.getElementById('camera-select');
+        const startBtn = document.getElementById('start-btn');
+        const uiControls = document.getElementById('ui-controls');
+        let currentStream = null;
+
+        // Ocultar controles (útil si capturas la ventana de un Chrome normal o en Interactuar OBS)
+        let timeout;
+        document.addEventListener('mousemove', () => {
+            document.body.classList.remove('idle');
+            clearTimeout(timeout);
+            timeout = setTimeout(() => { document.body.classList.add('idle'); }, 3000);
+        });
+
+        async function getCameras() {
+            try {
+                // Al iniciar, no forzamos captura, solo vemos qué hay conectado
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                
+                cameraSelect.innerHTML = '';
+                
+                let brioFound = false;
+                videoDevices.forEach(device => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    if (device.label.toLowerCase().includes("brio")) {
+                        option.text = "🌟 LOGITECH BRIO (Auto-detectada)";
+                        brioFound = true;
+                    } else {
+                        option.text = device.label || `Cámara ${cameraSelect.length + 1}`;
+                    }
+                    cameraSelect.appendChild(option);
+                });
+
+            } catch (err) {
+                console.error('Error al explorar cámaras:', err);
+                cameraSelect.innerHTML = '<option value="">Requiere Permisos de Cámara.</option>';
+            }
+        }
+
+        async function startCamera(deviceId) {
+            if (currentStream) { 
+                currentStream.getTracks().forEach(track => track.stop()); 
+            }
+
+            const constraints = {
+                video: {
+                    deviceId: deviceId ? { exact: deviceId } : undefined,
+                    width: { ideal: 1920 }, 
+                    height: { ideal: 1080 },
+                    frameRate: { ideal: 60 } 
+                },
+                audio: false
+            };
+
+            try {
+                // AQUÍ ES DONDE OBS TE PIDE PERMISOS
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                videoElement.srcObject = stream;
+                currentStream = stream;
+                
+                // Ocultamos la UI obligatoriamente si ya encendió exitosamente (para que quede solo video puro)
+                uiControls.style.display = 'none';
+                
+            } catch (error) {
+                console.error("Error abriendo cámara: ", error);
+                startBtn.innerText = "❌ Permiso Denegado";
+                startBtn.style.background = "#aa0000";
+            }
+        }
+
+        startBtn.addEventListener('click', () => { 
+            startCamera(cameraSelect.value); 
+        });
+
+        // Intentar explorar cámaras al cargar la página
+        getCameras();
+        
+        // Auto-intento agresivo a los 2 segundos por si OBS ya dio permiso predeterminado local
+        setTimeout(() => {
+            if(!currentStream) {
+                startCamera();
+            }
+        }, 2000);
+    </script>
+</body>
+</html>

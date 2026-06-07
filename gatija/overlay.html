@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gata Overlay OBS</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: transparent; /* Transparente para que se vea el juego de fondo en OBS */
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* O 'cover' si quieres que llene la pantalla forzosamente */
+        }
+    </style>
+</head>
+<body>
+    <!-- Este video se reproduce por defecto en bucle (el video inactivo/idle) -->
+    <video id="catPlayer" src="cat gaming.mp4" autoplay loop></video>
+
+    <script>
+        const player = document.getElementById('catPlayer');
+        const defaultVideo = "cat gaming.mp4";
+
+        // Ajustamos el volumen general del HTML (0.0 = silencio, 1.0 = máximo)
+        // Puedes cambiar este valor de acuerdo a qué tan alto lo necesites
+        player.volume = 0.25; // 25% del volumen original
+
+        // Conectar con sentinel.js en el puerto 8080
+        const eventSource = new EventSource('http://localhost:8080/events');
+
+        eventSource.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            if (data.video) {
+                console.log("Reproduciendo reaccion:", data.video);
+                player.src = data.video;
+                player.loop = false; // Quitamos el loop para que termine tras la reaccion
+                player.play();
+            }
+        };
+
+        // Cuando la reaccion termina, volver al idle en loop
+        player.onended = function() {
+            if (player.src.endsWith(defaultVideo)) return;
+            player.src = defaultVideo;
+            player.loop = true;
+            player.play();
+        };
+
+        // Si lo abres en Chrome normal, dale clic una vez a la pantalla para que suene.
+        // En OBS el autoplay funciona siempre.
+        document.body.addEventListener('click', () => {
+            player.play();
+        });
+    </script>
+</body>
+</html>

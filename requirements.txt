@@ -1,0 +1,9 @@
+mss
+Pillow>=10.4.0
+google-generativeai
+edge-tts
+playsound==1.2.2
+sounddevice
+numpy
+scipy
+SpeechRecognition
